@@ -36,7 +36,7 @@ services:
 
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v3.3.5
+    image: ghcr.io/immich-app/immich-server:v3.4.2
     restart: always
     volumes:
       - ${UPLOAD_LOCATION:?set UPLOAD_LOCATION in .env}:/data
@@ -51,22 +51,29 @@ services:
     networks:
       - edge
       - backend
+    # Wait for healthy, not just started: on a fresh volume Postgres needs a
+    # while to initialize, and Immich exits if it connects too early. That
+    # makes `up --wait` in deploy.sh fail on the first deploy and on restore.
     depends_on:
-      - redis
-      - database
+      redis:
+        condition: service_healthy
+      database:
+        condition: service_healthy
     healthcheck:
       disable: false
 
   immich-machine-learning:
     container_name: immich_machine_learning
     # Plain CPU image. Oracle Ampere VMs have no GPU or NPU for armnn/rknn.
-    image: ghcr.io/immich-app/immich-machine-learning:v3.3.5
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
     restart: always
     volumes:
       - model-cache:/cache
     env_file:
       - .env
     environment:
+      # From upstream compose since v3.4: the newer model exports.
+      MACHINE_LEARNING_MODEL_REVISION: v2
       # 2 OCPUs: one worker, and unload models when idle to free RAM.
       MACHINE_LEARNING_WORKERS: '1'
       MACHINE_LEARNING_REQUEST_THREADS: '2'
@@ -79,7 +86,7 @@ services:
   redis:
     container_name: immich_redis
     # Pinned to the digest in Immich's compose file. Change only with Immich.
-    image: docker.io/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
     restart: always
     networks:
       - backend

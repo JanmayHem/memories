@@ -163,6 +163,133 @@ Do **not** invite other people before the Phase 3 restore drill passes.
 
 ---
 
+## Phase 3 – Backups and restore drill
+
+All commands run on the VM as root (`sudo -i`), unless the step says "laptop".
+
+### 3.1 Storage Box SSH access
+
+1. In Hetzner Robot > Storage Box: turn on **SSH support** and **External
+   reachability**. Note the user (`uXXXXXX`) and the host
+   (`uXXXXXX.your-storagebox.de`).
+2. Make a key for root and install it on the box (port 23):
+   ```bash
+   ssh-keygen -t ed25519 -N '' -f /root/.ssh/storagebox
+   cat /root/.ssh/storagebox.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
+   ```
+3. Add the alias to `/root/.ssh/config`:
+   ```
+   Host storagebox
+     HostName uXXXXXX.your-storagebox.de
+     User uXXXXXX
+     Port 23
+     IdentityFile /root/.ssh/storagebox
+     ServerAliveInterval 60
+   ```
+4. Check: `ssh storagebox ls` lists the box with no password prompt.
+
+### 3.2 restic repository
+
+1. Install restic: `apt-get install -y restic && restic self-update`.
+2. Make the repository password and keep it safe:
+   ```bash
+   install -d -m 700 /root/.config/memories
+   openssl rand -base64 32 > /root/.config/memories/restic-password
+   chmod 600 /root/.config/memories/restic-password
+   cat /root/.config/memories/restic-password
+   ```
+   Put this password in your password manager **and** on paper with the age
+   key. Without it, the backups cannot be read. Give a copy to the second admin.
+3. Create the repository:
+   ```bash
+   RESTIC_PASSWORD_FILE=/root/.config/memories/restic-password \
+     restic -r sftp:storagebox:memories-restic init
+   ```
+
+### 3.3 Healthchecks
+
+1. Make a free account at healthchecks.io. Add the email and the Telegram
+   integration.
+2. Create three checks:
+
+   | Name | Schedule | Grace |
+   |---|---|---|
+   | `memories-backup` | daily (cron `0 3 * * *`, Asia/Kolkata) | 6 h |
+   | `memories-disk` | daily (cron `0 8 * * *`, Asia/Kolkata) | 2 h |
+   | `memories-home-copy` | weekly | 3 days |
+
+3. Settings > API keys: make a **read-only** key. In GitHub, add it as the
+   repository secret `HC_API_KEY_READONLY`. The weekly `backup-watch` workflow
+   opens an issue if a check is not up.
+
+### 3.4 Install the backup
+
+1. Copy the example and fill in the two ping URLs:
+   ```bash
+   cd /opt/memories/backup
+   cp backup.env.example backup.env
+   nano backup.env        # HC_BACKUP_URL, HC_DISK_URL
+   ```
+2. Install the timers: `./install.sh`. After this, each deploy keeps the units
+   up to date (`install.sh --if-configured`).
+3. Run the first backup now and watch it:
+   ```bash
+   systemctl start memories-backup.service
+   journalctl -u memories-backup -f
+   ```
+   The first backup of 60 GB takes a few hours (upload speed). The next ones
+   take minutes.
+4. Check: `systemctl list-timers 'memories-*'` shows both timers, and the
+   `memories-backup` check in healthchecks.io is green.
+
+### 3.5 Weekly home copy (laptop)
+
+1. On the Mac, install restic (`brew install restic`). Add the same `storagebox`
+   alias to `~/.ssh/config` with a key of your own (step 3.1).
+2. Store the repository password in the keychain (the HDD copy uses the same
+   password):
+   ```bash
+   security add-generic-password -a "$USER" -s memories-restic -w
+   ```
+3. Format the HDD as APFS (encrypted) with the name `MemoriesBackup`.
+4. One time: `./backup/copy-to-home.sh --init`.
+5. Each Sunday: plug in the HDD and run `HC_HOME_URL=<ping-url> ./backup/copy-to-home.sh`.
+   When it prints "Home copy OK", unplug the HDD.
+
+### 3.6 Restore drill (do this before you invite people)
+
+The drill proves that a backup can make a new, working server. Do it on a
+**second, temporary VM**, never on the live one.
+
+1. Make a new A1 VM with the same `cloud-init.yaml` and a new block volume.
+   Mount it at `/srv/photos` (step 1.2).
+2. Do step 3.1 (SSH to the box) and copy the restic password to
+   `/root/.config/memories/restic-password`.
+3. Get the scripts (the repository is public, or copy them with `scp`) and
+   run the restore:
+   ```bash
+   git clone https://github.com/JanmayHem/memories /root/memories
+   RESTIC_REPOSITORY=sftp:storagebox:memories-restic \
+   RESTIC_PASSWORD_FILE=/root/.config/memories/restic-password \
+     /root/memories/backup/restore.sh
+   ```
+   The script restores `/opt/memories` (with `.env`), the photos and the newest
+   DB dump, loads the dump into an empty Postgres, and runs `deploy.sh`.
+4. On your laptop, add `<vm-ip-of-drill> <photos-host>` to `/etc/hosts`. Sign
+   in, open three albums, and check that the photos, the thumbnails and the
+   face names are there.
+5. Write the time from the end of `restore.sh` here, then delete the drill VM
+   and its volume, and remove the `/etc/hosts` line.
+
+| Date | Library size | Restore time | Result |
+|---|---|---|---|
+| 2026-12-14 | 6 photos (local Docker drill) | 81 s | pass: users, album, sharing, originals, thumbnails |
+
+**Phase 3 gate:** a nightly backup is green for 3 days, the home copy ran one
+time, and the restore drill on a second VM passed.
+
+---
+
 ## Operations
 
 ### Add a person (until the companion exists in Phase 4)
@@ -172,6 +299,29 @@ Do **not** invite other people before the Phase 3 restore drill passes.
    email. Set a random password (nobody uses it). For people who never upload,
    set a quota of 1 GiB.
 3. Share the albums that `people.yaml` gives them.
+
+### Bulk import an album (for example, the wedding: 50–60 GB)
+
+1. In the Oracle console, edit the VM shape to **4 OCPU / 24 GB** (the full
+   free A1 limit). The VM restarts.
+2. On your laptop, install the Immich CLI and make an API key in Immich
+   (Account Settings > API Keys):
+   ```bash
+   npm i -g @immich/cli
+   immich login https://<photos-host> <api-key>
+   ```
+3. Upload one folder per album. `--album-name` makes the album:
+   ```bash
+   immich upload --recursive --album-name "Nitya Darshna wedding" ~/Photos/wedding
+   immich upload --recursive --album-name "Vietnam 2026" ~/Photos/vietnam
+   ```
+   The CLI skips files that are already on the server, so you can run it again
+   after a break.
+4. Wait until Administration > Job Queues is empty (faces and search, about
+   one day for the wedding).
+5. Run a backup at once: `sudo systemctl start memories-backup.service`.
+6. Edit the VM shape back to **2 OCPU / 12 GB**.
+7. Share each album as `people.yaml` says (Add a person, below).
 
 ### Break-glass login (Google login does not work)
 
@@ -219,3 +369,6 @@ cannot change them. Change the file in a pull request. The deploy restarts
 | Validate only | `./deploy.sh --check` |
 | Immich admin CLI | `docker compose exec immich-server immich-admin list-users` |
 | Disk use | `df -h /srv/photos /` |
+| Backup now | `sudo systemctl start memories-backup.service` |
+| Backup log | `journalctl -u memories-backup -n 100` |
+| Snapshots | `sudo restic -r sftp:storagebox:memories-restic --password-file /root/.config/memories/restic-password snapshots` |

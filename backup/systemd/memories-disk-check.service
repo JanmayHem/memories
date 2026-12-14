@@ -1,0 +1,7 @@
+[Unit]
+Description=Memories disk usage check
+RequiresMountsFor=/srv/photos
+
+[Service]
+Type=oneshot
+ExecStart=/opt/memories/backup/disk-check.sh

@@ -1,0 +1,42 @@
+name: Backup watch
+
+# Weekly second opinion on the backups: asks healthchecks.io for the state of
+# every check and opens an issue if one is not "up". healthchecks.io already
+# emails on a missed ping; this makes a failure visible in the repo too, so the
+# second admin sees it.
+# Off until the repo secret HC_API_KEY_READONLY exists.
+
+on:
+  schedule:
+    - cron: '30 3 * * 1'   # Monday 09:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check healthchecks.io
+        env:
+          HC_API_KEY: ${{ secrets.HC_API_KEY_READONLY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$HC_API_KEY" ]; then
+            echo "HC_API_KEY_READONLY is not set; nothing to check."; exit 0
+          fi
+          checks=$(curl -fsS -m 20 --retry 3 -H "X-Api-Key: $HC_API_KEY" \
+            https://healthchecks.io/api/v3/checks/)
+          echo "$checks" | jq -r '.checks[] | "\(.name): \(.status) (last ping \(.last_ping // "never"))"'
+          bad=$(echo "$checks" | jq -r '[.checks[] | select(.status != "up")]
+            | map("- **\(.name)**: \(.status), last ping \(.last_ping // "never")") | join("\n")')
+          if [ -z "$bad" ]; then
+            echo "All checks are up."; exit 0
+          fi
+          title="Backup check failed ($(date -u +%F))"
+          body=$(printf 'healthchecks.io reports a problem:\n\n%s\n\nSee docs/runbook.md, "Backups".' "$bad")
+          gh issue create --title "$title" --body "$body"
+          exit 1

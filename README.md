@@ -6,6 +6,7 @@ with a small custom layer for personal "You" albums and a trip-first gallery.
 
 - **Architecture and decisions:** [docs/architecture.md](docs/architecture.md)
 - **Setup and operations:** [docs/runbook.md](docs/runbook.md)
+- **For the people you invite:** [docs/onboarding.md](docs/onboarding.md), [docs/privacy.md](docs/privacy.md)
 - **Who has access:** [people.yaml](people.yaml)
 
 ## Layout
@@ -20,7 +21,8 @@ infra/
   deploy.sh                  idempotent deploy, runs on the server
   scripts/                   one-time server scripts
   .env.example               every variable, no values
-docs/                        architecture, runbook
+backup/                      restic backup, restore, disk check, systemd timers
+docs/                        architecture, runbook, onboarding, privacy
 people.yaml                  people, groups, albums, roles
 .github/                     CI, deploy, Renovate
 ```
@@ -32,8 +34,8 @@ people.yaml                  people, groups, albums, roles
 | 0 | Accounts, domain, storage | manual, see runbook |
 | 1 | VM, Caddy, CI/CD | code ready |
 | 2 | Immich core, Google login | code ready |
-| 3 | Backups and restore drill | next |
-| 4 | Invite and share, companion v0 | |
+| 3 | Backups and restore drill | code ready, drill passed locally |
+| 4 | Invite and share, companion v0 | next |
 | 5 | Faces and You albums | |
 | 6 | Custom web UI | |
 

@@ -65,7 +65,8 @@ Secrets come from `.env` on the server, never from the repo.
 `oauth.autoRegister: false`. An account must exist for the exact email before
 that person can sign in. On the first Google sign-in, Immich links the login to
 the existing account by email. Password login is off. The first admin account
-keeps a password for break-glass use only (see the runbook).
+keeps a password for break-glass use only (see the runbook). Passkey login
+(new in Immich v3.4, on by default) is also off, so Google is the only door.
 
 ### D4. Only the admin uploads at first
 Immich groups faces per uploading account. One uploader gives one face library,
@@ -99,3 +100,31 @@ atomic file replace is visible to the running containers.
 Immich server and ML use the same exact tag. Postgres and Valkey use the digests
 from Immich's own compose file and change only with Immich. Renovate opens one
 PR per Immich release, and a human merges it after reading the release notes.
+Stay on the 3.x line until 4.0 is stable and has had a few patch releases.
+
+### D11. Everyone in an album sees all of it; the face filter is a view
+Each album is shared with its people as a whole (for example, all wedding
+guests see all wedding photos). Face matching never gives access to a photo.
+It only sorts what a person can already see: the You album (Phase 5) and the
+people chips on the trip page (Phase 6). Only people who opted in
+(`face_opt_in` in `people.yaml`) get a name, so only they can be selected in
+a filter. Immich keeps face clusters in the uploader's library, so viewers
+cannot filter a shared album by person in Immich's own pages; our code adds
+the filter, after Immich confirms that the user can open the album.
+
+### D12. Storage budget
+The data volume is about 150 GB. Launch content: Vietnam 2026 (~5 GB) and the
+wedding (50–60 GB), plus ~5% for thumbnails and some video copies: about
+70–85 GB. The disk check alerts at 80%. Then add Oracle block storage or move
+to a larger VPS with `restore.sh`. For the first big import, run the VM at
+4 OCPU / 24 GB (the full free limit), then resize to 2 OCPU / 12 GB.
+
+### D13. What the backup holds
+restic, nightly at 03:00 IST, to the Hetzner Storage Box; weekly `restic copy`
+to the home HDD. Each snapshot holds the originals (`upload/`, `library/`),
+`profile/`, Immich's own DB dumps, a fresh DB dump made by `backup.sh`,
+`thumbs/`, and `/opt/memories` (with `infra/.env`). `encoded-video/` is left
+out; Immich makes it again. `thumbs/` is in because the restore drill showed
+that Immich's "Missing" thumbnail job trusts the database and does nothing
+after a restore, so without it a restore needs hours of regeneration.
+Retention: 7 daily, 4 weekly, 12 monthly, grouped by host.
