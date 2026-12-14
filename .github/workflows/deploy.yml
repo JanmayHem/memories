@@ -1,12 +1,12 @@
 name: Deploy
 
-# Copies infra/ to the server and runs deploy.sh there.
-# Off until the repo variable DEPLOY_ENABLED is "true" (set it once the VM exists).
+# Copies infra/ and backup/ to the server, runs deploy.sh, and updates the
+# backup timers. Off until the repo variable DEPLOY_ENABLED is "true".
 
 on:
   push:
     branches: [main]
-    paths: ['infra/**', '.github/workflows/deploy.yml']
+    paths: ['infra/**', 'backup/**', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
@@ -55,3 +55,10 @@ jobs:
           rsync -az --delete --exclude .env --exclude immich/immich-config.yaml \
             infra/ "$TARGET:/opt/memories/infra/"
           ssh "$TARGET" /opt/memories/infra/deploy.sh
+
+      # Timers are installed only after backup.env exists (runbook, Phase 3).
+      - name: Sync backup scripts and timers
+        run: |
+          rsync -az --delete --exclude backup.env \
+            backup/ "$TARGET:/opt/memories/backup/"
+          ssh "$TARGET" sudo /opt/memories/backup/install.sh --if-configured

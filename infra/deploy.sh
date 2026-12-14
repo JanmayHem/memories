@@ -73,6 +73,6 @@ if [[ "$old_hash" != "$new_hash" ]]; then
   docker compose restart immich-server
 fi
 
-docker image prune --force >/dev/null
+[[ "${SKIP_IMAGE_PRUNE:-}" == 1 ]] || docker image prune --force >/dev/null
 docker compose ps
 echo "deploy: done"

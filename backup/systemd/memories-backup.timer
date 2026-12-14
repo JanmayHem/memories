@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Memories backup every night at 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=10min
+# Run at boot if the VM was off at 03:00.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

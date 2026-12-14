@@ -24,6 +24,9 @@ users:
 ssh_pwauth: false
 disable_root: true
 
+# Timers (backup 03:00, reboot window 06:00) run in IST.
+timezone: Asia/Kolkata
+
 package_update: true
 package_upgrade: true
 packages:
@@ -49,9 +52,9 @@ write_files:
     permissions: "0644"
     content: |
       // Security updates only (the Ubuntu default origins), reboot if needed.
-      // 04:30 is after the 03:00 backup. Containers restart on their own.
+      // 06:00 leaves the 03:00 backup three hours. Containers restart on their own.
       Unattended-Upgrade::Automatic-Reboot "true";
-      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+      Unattended-Upgrade::Automatic-Reboot-Time "06:00";
       Unattended-Upgrade::Remove-Unused-Dependencies "true";
 
   - path: /etc/apt/apt.conf.d/20auto-upgrades

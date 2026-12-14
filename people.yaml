@@ -18,13 +18,32 @@ people:
 
 groups:
   family: [janmay@example.com]
+  # Fill in the four travellers and the 15-20 wedding guests (real Google emails).
+  vietnam-2026: [janmay@example.com]
+  wedding-guests: [janmay@example.com]
 
-# Example album entry:
+# Album entries. Everyone in an album sees all of it (architecture D11).
+# The face filter only sorts what a person can already see.
 #
-#   goa-2026:
-#     owner: janmay@example.com
-#     contributors: [rhea@example.com]
-#     viewers: ["*family"]        # "*name" expands a group
-#     share_by_face: false        # default; owner must opt in per album
-#     private: false              # true excludes the album from all face features
-albums: {}
+#   key:
+#     owner: email               # uploads and manages the album
+#     contributors: [emails]     # may add photos (Phase 4+)
+#     viewers: [emails or "*group"]
+#     share_by_face: false       # stays false: access is per album, not per face
+#     private: false             # true excludes the album from all face features
+albums:
+  vietnam-2026:
+    title: Vietnam 2026
+    owner: janmay@example.com
+    contributors: []
+    viewers: ["*vietnam-2026"]
+    share_by_face: false
+    private: false
+
+  nitya-darshna-wedding:
+    title: Nitya Darshna wedding
+    owner: janmay@example.com
+    contributors: []
+    viewers: ["*wedding-guests"]
+    share_by_face: false
+    private: false

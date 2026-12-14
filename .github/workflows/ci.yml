@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: shellcheck
-        run: shellcheck infra/deploy.sh infra/scripts/*.sh
+        run: shellcheck -x -P SCRIPTDIR -s bash infra/deploy.sh infra/scripts/*.sh backup/*.sh
 
       - name: yamllint
         run: yamllint --strict .

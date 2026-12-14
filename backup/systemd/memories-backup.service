@@ -1,0 +1,13 @@
+[Unit]
+Description=Memories nightly backup (DB dump + restic to Hetzner)
+Wants=network-online.target
+After=network-online.target docker.service
+RequiresMountsFor=/srv/photos
+
+[Service]
+Type=oneshot
+ExecStart=/opt/memories/backup/backup.sh
+# Keep the site responsive while the backup reads the library.
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=12h

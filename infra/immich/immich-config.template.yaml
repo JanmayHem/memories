@@ -36,6 +36,11 @@ oauth:
 passwordLogin:
   enabled: ${PASSWORD_LOGIN_ENABLED}
 
+# Passkeys (new in v3.4, on by default) would be a second way to sign in.
+# Off to keep login Google-only (docs/architecture.md, D3).
+passkey:
+  enabled: false
+
 # Renovate tells us about new versions; no need for the in-app banner.
 newVersionCheck:
   enabled: false
