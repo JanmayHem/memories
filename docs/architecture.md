@@ -148,3 +148,27 @@ no npm and no registry.
   the companion refuses to run against another minor version.
 - **No state file yet.** v0 computes everything from `people.yaml` and the live
   Immich state. The SQLite file of D7 arrives with the review queue (Phase 5).
+
+### D15. Keep the VM out of Oracle's "idle" class
+Oracle can reclaim an Always Free VM that is idle for 7 days: the 95th
+percentile of CPU, network and (on A1 shapes) memory use are all below 20%.
+A family photo server is quiet most of the day, so CPU and network are almost
+always below 20%. Memory is the condition that we can keep above the limit
+with real work:
+- **ML models stay loaded.** `MACHINE_LEARNING_MODEL_TTL: 0` and the
+  `MACHINE_LEARNING_PRELOAD__*` settings load the search (CLIP) and face models
+  at start and never unload them. Measured on the pinned v3.4.2 image (arm64):
+  the ML container uses about 960 MiB with the models, 240 MiB without. Search
+  is also faster, because the models do not load again.
+- **The margin is small.** Measured idle with an empty library: server 889 MiB,
+  ML 796 MiB, Postgres 561 MiB, Valkey 11 MiB, about 2.3 GiB. With the OS,
+  Docker and Caddy, that is about 24% of 12 GB; without the preloaded models,
+  about 19%. A real library makes Postgres and the server use more.
+- **We measure it.** `mem-sample.sh` writes the memory use every 5 minutes, and
+  the daily disk check alerts when the 7-day 95th percentile is below 22%. It
+  uses MemTotal − MemAvailable (no page cache), which is the lower value.
+- **No fake load.** We do not burn CPU to look busy. It takes CPU from Immich,
+  and Oracle can see it as abuse of the free tier.
+- **Not a guarantee.** Users report that Oracle stopped VMs that were not idle,
+  and that it closed free accounts with no reason. The off-site backup (D13) is
+  the answer to that risk, not this decision.

@@ -215,7 +215,7 @@ All commands run on the VM as root (`sudo -i`), unless the step says "laptop".
    | Name | Schedule | Grace |
    |---|---|---|
    | `memories-backup` | daily (cron `0 3 * * *`, Asia/Kolkata) | 6 h |
-   | `memories-disk` | daily (cron `0 8 * * *`, Asia/Kolkata) | 2 h |
+   | `memories-disk` (disk and memory) | daily (cron `0 8 * * *`, Asia/Kolkata) | 2 h |
    | `memories-home-copy` | weekly | 3 days |
 
 3. Settings > API keys: make a **read-only** key. In GitHub, add it as the
@@ -239,7 +239,8 @@ All commands run on the VM as root (`sudo -i`), unless the step says "laptop".
    ```
    The first backup of 60 GB takes a few hours (upload speed). The next ones
    take minutes.
-4. Check: `systemctl list-timers 'memories-*'` shows both timers, and the
+4. Check: `systemctl list-timers 'memories-*'` shows three timers (backup,
+   disk check, memory sample), and the
    `memories-backup` check in healthchecks.io is green.
 
 ### 3.5 Weekly home copy (laptop)
@@ -390,6 +391,26 @@ Deploy > Run workflow, and select **allow_removals**.
 7. Run a deploy (or `docker compose run --rm companion apply`) to share the
    album as `people.yaml` says. The album title in `people.yaml` must be the
    same as `--album-name`.
+
+### Oracle idle warning (memory alert, or an email from Oracle)
+
+Oracle can stop an Always Free VM when CPU, network and memory are all below
+20% for 7 days (architecture D15). The `memories-disk` check fails with
+"under the 22% limit" before that can occur. Oracle also sends an email 7 days
+before it stops a VM.
+
+1. Look at the numbers: `free -m` and `tail /var/lib/memories/mem-samples.log`.
+   Also look at the `MemoryUtilization` metric in the Oracle console (Instance >
+   Metrics).
+2. Make sure the ML models are loaded:
+   `docker logs immich_machine_learning 2>&1 | grep Preloading` shows four
+   models, and `docker stats --no-stream` shows about 1 GB for
+   `immich_machine_learning`. If not, run `./deploy.sh` again.
+3. If memory is still low, the VM may be larger than it must be. After the bulk
+   import, resize it back to 2 OCPU / 12 GB (Bulk import, step 6).
+4. If Oracle stops the VM anyway, start it again in the Oracle console. If the
+   console says there is no A1 capacity, try again later, or restore to a new
+   VM from the backup (3.6).
 
 ### Break-glass login (Google login does not work)
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Check Memories disk usage every day at 08:00
+Description=Check Memories disk and memory use every day at 08:00
 
 [Timer]
 OnCalendar=*-*-* 08:00:00

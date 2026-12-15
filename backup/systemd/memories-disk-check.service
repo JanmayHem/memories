@@ -1,5 +1,5 @@
 [Unit]
-Description=Memories disk usage check
+Description=Memories disk and memory check
 RequiresMountsFor=/srv/photos
 
 [Service]
