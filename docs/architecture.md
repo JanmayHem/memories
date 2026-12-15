@@ -46,7 +46,7 @@ trip-first gallery.
 | `infra/cloud-init.yaml` | VM bootstrap | 1 |
 | `infra/deploy.sh` | Idempotent deploy on the server | 1 |
 | `backup/` | restic backup and restore | 3 |
-| `companion/` | people.yaml sync, You albums, link audit | 4–5 |
+| `companion/` | people.yaml sync (v0); You albums, link audit later | 4–5 |
 | `web/` | Custom gallery | 6 |
 
 ## Decisions
@@ -128,3 +128,23 @@ out; Immich makes it again. `thumbs/` is in because the restore drill showed
 that Immich's "Missing" thumbnail job trusts the database and does nothing
 after a restore, so without it a restore needs hours of regeneration.
 Retention: 7 daily, 4 weekly, 12 monthly, grouped by host.
+
+### D14. Companion v0: what it may change
+The companion runs one time after each deploy (`deploy.sh`) and by hand
+(`docker compose run --rm companion plan|apply`). It is a single bundled file
+built in GitHub Actions and run in the pinned `node` image, so the server needs
+no npm and no registry.
+- **Users:** it creates missing users (random password, no email, quota 1 GiB
+  for members) and fixes names. It never deletes a user and never changes the
+  admin flag; it only warns.
+- **Albums:** it manages only albums that the API key's account owns, found by
+  title. It creates missing albums and makes the shares exactly agree with
+  `people.yaml`: add, change role (contributor = Immich `editor`), remove.
+  Albums that are not in `people.yaml` are not touched.
+- **Guards:** `validate` runs in CI on each PR. `apply` stops on any error
+  before it changes anything, and refuses more than 3 removals in one run
+  unless `--allow-removals` is given. The API key has only the 9 permissions
+  that these steps need. `@immich/sdk` is pinned to the server version, and
+  the companion refuses to run against another minor version.
+- **No state file yet.** v0 computes everything from `people.yaml` and the live
+  Immich state. The SQLite file of D7 arrives with the review queue (Phase 5).

@@ -1,39 +1,82 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":disableDependencyDashboard"],
+  "extends": [
+    "config:recommended",
+    ":disableDependencyDashboard"
+  ],
   "timezone": "Asia/Kolkata",
-  "labels": ["dependencies"],
+  "labels": [
+    "dependencies"
+  ],
   "docker-compose": {
-    "managerFilePatterns": ["/(^|/)infra/docker-compose\\.yml$/"]
+    "managerFilePatterns": [
+      "/(^|/)infra/docker-compose\\.yml$/"
+    ]
   },
   "packageRules": [
     {
-      "description": "Immich server and ML always move together, one PR per release. Never automerge: read the release notes for breaking changes, and compare infra/docker-compose.yml with upstream docker/docker-compose.yml.",
+      "description": "@immich/sdk must equal the Immich server version. It moves in the same PR as the Immich images.",
       "matchPackageNames": [
         "ghcr.io/immich-app/immich-server",
-        "ghcr.io/immich-app/immich-machine-learning"
+        "ghcr.io/immich-app/immich-machine-learning",
+        "@immich/sdk"
       ],
       "groupName": "Immich",
       "automerge": false,
       "prBodyNotes": [
-        "Checklist before merge:\n- [ ] Read https://github.com/immich-app/immich/releases/tag/{{{newVersion}}} for breaking changes\n- [ ] Diff our compose file against https://github.com/immich-app/immich/blob/{{{newVersion}}}/docker/docker-compose.yml (Postgres and Valkey digests too)\n- [ ] Snapshot the DB first (Administration > Job Queues > Create Database Dump)"
+        "Checklist before merge:\n- [ ] Read https://github.com/immich-app/immich/releases/tag/{{{newVersion}}} for breaking changes\n- [ ] Diff our compose file against https://github.com/immich-app/immich/blob/{{{newVersion}}}/docker/docker-compose.yml (Postgres and Valkey digests too)\n- [ ] Snapshot the DB first (Administration > Job Queues > Create Database Dump)\n- [ ] `@immich/sdk` in companion/package.json is the same version, and `EXPECTED_SERVER` in companion/src/immich.ts matches"
       ]
     },
     {
       "description": "Postgres and Valkey are pinned by Immich's own compose file. Update them only by hand, together with an Immich upgrade.",
-      "matchPackageNames": ["ghcr.io/immich-app/postgres", "docker.io/valkey/valkey"],
+      "matchPackageNames": [
+        "ghcr.io/immich-app/postgres",
+        "docker.io/valkey/valkey"
+      ],
       "enabled": false
     },
     {
       "description": "Caddy and GitHub Actions: low risk, group minor and patch updates.",
-      "matchPackageNames": ["docker.io/library/caddy"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": [
+        "docker.io/library/caddy"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "Caddy"
     },
     {
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Companion dev tools and libraries: group minor and patch updates.",
+      "matchFileNames": [
+        "companion/package.json"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Companion dependencies",
+      "matchPackageNames": [
+        "!@immich/sdk"
+      ]
+    },
+    {
+      "description": "Node in the companion service moves with .nvmrc.",
+      "matchPackageNames": [
+        "docker.io/library/node",
+        "node"
+      ],
+      "groupName": "Node"
     }
   ]
 }

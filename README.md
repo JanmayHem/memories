@@ -21,6 +21,7 @@ infra/
   deploy.sh                  idempotent deploy, runs on the server
   scripts/                   one-time server scripts
   .env.example               every variable, no values
+companion/                   people.yaml -> Immich users and album sharing
 backup/                      restic backup, restore, disk check, systemd timers
 docs/                        architecture, runbook, onboarding, privacy
 people.yaml                  people, groups, albums, roles
@@ -35,8 +36,8 @@ people.yaml                  people, groups, albums, roles
 | 1 | VM, Caddy, CI/CD | code ready |
 | 2 | Immich core, Google login | code ready |
 | 3 | Backups and restore drill | code ready, drill passed locally |
-| 4 | Invite and share, companion v0 | next |
-| 5 | Faces and You albums | |
+| 4 | Invite and share, companion v0 | code ready |
+| 5 | Faces and You albums | next |
 | 6 | Custom web UI | |
 
 ## Rules

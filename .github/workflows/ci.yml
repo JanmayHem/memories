@@ -23,6 +23,26 @@ jobs:
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
+  companion:
+    name: companion and people.yaml
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: companion/.nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Validate people.yaml
+        run: node dist/companion.mjs validate --file ../people.yaml
+
   stack:
     name: compose, Caddy and Immich config
     runs-on: ubuntu-latest

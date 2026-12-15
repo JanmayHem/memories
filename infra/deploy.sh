@@ -75,4 +75,16 @@ fi
 
 [[ "${SKIP_IMAGE_PRUNE:-}" == 1 ]] || docker image prune --force >/dev/null
 docker compose ps
+
+# Make Immich users and album sharing agree with people.yaml (Phase 4).
+# Off until COMPANION_API_KEY is set (runbook 4.1). The stack is already up,
+# so a companion failure leaves Immich running but fails the deploy job.
+if [[ -n "${COMPANION_API_KEY:-}" ]]; then
+  [[ -f ../companion/dist/companion.mjs && -f ../people.yaml ]] \
+    || die "COMPANION_API_KEY is set, but ../companion/dist or ../people.yaml is missing"
+  echo "deploy: syncing people.yaml into Immich"
+  # COMPANION_ARGS: for example --allow-removals, for one deploy only.
+  # shellcheck disable=SC2086  # word splitting of COMPANION_ARGS is intended
+  docker compose run --rm --quiet-pull companion apply ${COMPANION_ARGS:-}
+fi
 echo "deploy: done"
