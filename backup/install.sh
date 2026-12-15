@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install or update the backup and disk-check systemd timers. Idempotent.
+# Install or update the backup, disk-check and memory-sample systemd timers. Idempotent.
 #
 #   sudo /opt/memories/backup/install.sh                 install, fail if not configured
 #   sudo /opt/memories/backup/install.sh --if-configured  skip quietly without backup.env
@@ -17,7 +17,7 @@ fi
 
 chown root:root backup.env
 chmod 600 backup.env
-chmod 755 backup.sh disk-check.sh restore.sh
+chmod 755 backup.sh disk-check.sh mem-sample.sh restore.sh
 
 changed=false
 for unit in systemd/*.service systemd/*.timer; do
@@ -28,5 +28,5 @@ for unit in systemd/*.service systemd/*.timer; do
   fi
 done
 $changed && systemctl daemon-reload
-systemctl enable --now memories-backup.timer memories-disk-check.timer >/dev/null
+systemctl enable --now memories-backup.timer memories-disk-check.timer memories-mem-sample.timer >/dev/null
 systemctl list-timers 'memories-*' --no-pager

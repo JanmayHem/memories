@@ -1,0 +1,6 @@
+[Unit]
+Description=Memories memory use sample (for the Oracle idle check)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/memories/backup/mem-sample.sh

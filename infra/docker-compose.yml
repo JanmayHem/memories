@@ -74,10 +74,17 @@ services:
     environment:
       # From upstream compose since v3.4: the newer model exports.
       MACHINE_LEARNING_MODEL_REVISION: v2
-      # 2 OCPUs: one worker, and unload models when idle to free RAM.
+      # 2 OCPUs: one worker.
       MACHINE_LEARNING_WORKERS: '1'
       MACHINE_LEARNING_REQUEST_THREADS: '2'
-      MACHINE_LEARNING_MODEL_TTL: '600'
+      # Load the search and face models at start and never unload them (D15).
+      # This keeps memory use above Oracle's idle limit, and search is faster.
+      # The names are Immich's defaults; change them with the model settings.
+      MACHINE_LEARNING_MODEL_TTL: '0'
+      MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL: ViT-B-32__openai
+      MACHINE_LEARNING_PRELOAD__CLIP__VISUAL: ViT-B-32__openai
+      MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__DETECTION: buffalo_l
+      MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__RECOGNITION: buffalo_l
     networks:
       - backend
     healthcheck:
