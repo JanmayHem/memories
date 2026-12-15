@@ -111,6 +111,35 @@ services:
     healthcheck:
       disable: false
 
+  # One-shot: makes Immich users and album sharing agree with people.yaml.
+  # deploy.sh runs it after each deploy when COMPANION_API_KEY is set. By hand:
+  #   docker compose run --rm companion plan
+  # GitHub Actions builds companion/dist (one bundled file), so the server
+  # needs no npm and no registry.
+  companion:
+    profiles: [tools]
+    image: docker.io/library/node:24.24.0-alpine
+    user: node
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    entrypoint: [node, /app/companion.mjs]
+    command: [plan]
+    environment:
+      IMMICH_URL: http://immich-server:2283
+      IMMICH_API_KEY: ${COMPANION_API_KEY:-}
+      PEOPLE_FILE: /config/people.yaml
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ../companion/dist:/app:ro
+      - ../people.yaml:/config/people.yaml:ro
+    networks:
+      - backend
+    depends_on:
+      immich-server:
+        condition: service_healthy
+
 networks:
   # Caddy and the services it proxies. Fixed subnet so Immich can trust Caddy's
   # X-Forwarded-For header (IMMICH_TRUSTED_PROXIES).

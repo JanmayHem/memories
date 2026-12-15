@@ -1,13 +1,24 @@
 name: Deploy
 
-# Copies infra/ and backup/ to the server, runs deploy.sh, and updates the
-# backup timers. Off until the repo variable DEPLOY_ENABLED is "true".
+# Copies infra/, backup/, people.yaml and the built companion to the server,
+# runs deploy.sh (which syncs people.yaml into Immich), and updates the backup
+# timers. Off until the repo variable DEPLOY_ENABLED is "true".
 
 on:
   push:
     branches: [main]
-    paths: ['infra/**', 'backup/**', '.github/workflows/deploy.yml']
+    paths:
+      - 'infra/**'
+      - 'backup/**'
+      - 'companion/**'
+      - 'people.yaml'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
+    inputs:
+      allow_removals:
+        description: Let the companion remove more than 3 album shares in this run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +36,21 @@ jobs:
       TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: companion/.nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+
+      # Fails here, before the server is touched, if people.yaml is invalid.
+      - name: Build the companion and validate people.yaml
+        working-directory: companion
+        run: |
+          npm ci
+          npm test
+          npm run build
+          node dist/companion.mjs validate --file ../people.yaml
 
       - name: Set up SSH
         env:
@@ -50,11 +76,20 @@ jobs:
           "$next/deploy.sh" --check
           EOF
 
+      # deploy.sh runs the companion at the end, so these files go first.
+      - name: Sync people.yaml and the companion
+        run: |
+          rsync -az --delete companion/dist/ "$TARGET:/opt/memories/companion/dist/"
+          rsync -az people.yaml "$TARGET:/opt/memories/people.yaml"
+
       - name: Sync and deploy
+        env:
+          COMPANION_ARGS: ${{ inputs.allow_removals && '--allow-removals' || '' }}
         run: |
           rsync -az --delete --exclude .env --exclude immich/immich-config.yaml \
             infra/ "$TARGET:/opt/memories/infra/"
-          ssh "$TARGET" /opt/memories/infra/deploy.sh
+          # shellcheck disable=SC2029  # expand on this side, on purpose
+          ssh "$TARGET" "COMPANION_ARGS='$COMPANION_ARGS' /opt/memories/infra/deploy.sh"
 
       # Timers are installed only after backup.env exists (runbook, Phase 3).
       - name: Sync backup scripts and timers

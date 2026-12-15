@@ -290,15 +290,81 @@ time, and the restore drill on a second VM passed.
 
 ---
 
+## Phase 4 – Companion: people.yaml controls access
+
+After this phase, you never create users or share albums by hand. You change
+`people.yaml` in a pull request. CI checks the file. After the merge, the
+deploy makes Immich agree with it.
+
+### 4.1 Make the companion's API key
+
+1. Sign in to Immich as the admin (the `owner` of the albums in `people.yaml`).
+2. Account Settings > API Keys > New API Key. Name: `companion`. Select only
+   these permissions:
+
+   | Permission | Why |
+   |---|---|
+   | `user.read` | find out which account owns the key |
+   | `adminUser.read`, `adminUser.create`, `adminUser.update` | list, create and rename users |
+   | `album.read`, `album.create` | find and create the albums |
+   | `albumUser.create`, `albumUser.update`, `albumUser.delete` | share, change role, unshare |
+
+   The key cannot delete users, photos or albums, and cannot change settings.
+3. On the VM, put the key in `/opt/memories/infra/.env`:
+   `COMPANION_API_KEY=<key>`. Do not run `deploy.sh` yet.
+
+### 4.2 First run: look before you apply
+
+1. Put the real Gmail addresses in `people.yaml`, and merge the PR. If
+   `COMPANION_API_KEY` is still empty on the VM, the deploy skips the sync.
+2. On the VM, see what the companion would do:
+   ```bash
+   cd /opt/memories/infra
+   docker compose run --rm companion plan
+   ```
+   `+` adds, `~` changes, `-` removes a share. Warnings name accounts that are
+   in Immich but not in `people.yaml`; the companion never deletes them.
+3. If the plan is correct: `./deploy.sh`. The last lines show each change.
+4. Make sure that it is correct: `docker compose run --rm companion plan`
+   prints "No changes".
+
+**Phase 4 gate:** a PR that adds one person makes their account and their
+shares, with no manual step in Immich.
+
+---
+
 ## Operations
 
-### Add a person (until the companion exists in Phase 4)
+### Add a person, or give them an album
 
-1. Add the person to `people.yaml` in a pull request, and merge it.
-2. In Immich, Administration > Users > Create user. Use the **exact** Google
-   email. Set a random password (nobody uses it). For people who never upload,
-   set a quota of 1 GiB.
-3. Share the albums that `people.yaml` gives them.
+1. In `people.yaml`, add them under `people` with their **exact** Google email,
+   and add the email to a group (or to an album's `viewers`).
+2. Open a pull request. CI checks the file (unknown emails, missing groups,
+   duplicate people).
+3. Merge. The deploy creates the account (quota 1 GiB unless `quota_gib` is
+   set) and shares the albums.
+4. Send them `docs/onboarding.md`.
+
+### Remove a person from an album
+
+Remove their email from the group or the album, and merge. The companion
+unshares the album. It does **not** delete the account: delete it by hand in
+Administration > Users if you want to.
+
+If one change removes more than 3 shares, the deploy stops with "Refused" (a
+typo must not lock out a whole wedding). If the removal is intended: Actions >
+Deploy > Run workflow, and select **allow_removals**.
+
+### The companion reports an error
+
+| Message | Fix |
+|---|---|
+| `... is in the Immich trash` | Restore the user in Administration > Users, or remove them from `people.yaml`. |
+| `you own 2 albums named "..."` | Rename or merge the albums in Immich. |
+| `the API key belongs to ...` | Make the key with the account that is the album `owner`. |
+| `Immich is 3.5.x, but the companion is built for 3.4.x` | Update `@immich/sdk` and `EXPECTED_SERVER` in the same PR as the Immich images. |
+| `[HTTP 401] Invalid API key` | Make a new key (4.1) and update `.env`. |
+| `[HTTP 403]` | The key is missing a permission from the table in 4.1. |
 
 ### Bulk import an album (for example, the wedding: 50–60 GB)
 
@@ -321,7 +387,9 @@ time, and the restore drill on a second VM passed.
    one day for the wedding).
 5. Run a backup at once: `sudo systemctl start memories-backup.service`.
 6. Edit the VM shape back to **2 OCPU / 12 GB**.
-7. Share each album as `people.yaml` says (Add a person, below).
+7. Run a deploy (or `docker compose run --rm companion apply`) to share the
+   album as `people.yaml` says. The album title in `people.yaml` must be the
+   same as `--album-name`.
 
 ### Break-glass login (Google login does not work)
 
@@ -371,4 +439,5 @@ cannot change them. Change the file in a pull request. The deploy restarts
 | Disk use | `df -h /srv/photos /` |
 | Backup now | `sudo systemctl start memories-backup.service` |
 | Backup log | `journalctl -u memories-backup -n 100` |
+| Access plan | `docker compose run --rm companion plan` |
 | Snapshots | `sudo restic -r sftp:storagebox:memories-restic --password-file /root/.config/memories/restic-password snapshots` |
